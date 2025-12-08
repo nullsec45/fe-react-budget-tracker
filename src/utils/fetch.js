@@ -1,4 +1,5 @@
-import "dotenv/config";
+// import "dotenv/config";
+const DEFAULT_TIMEOUT=100000;
 
 class ApiError extends Error{
     constructor(message, status, data){
@@ -9,7 +10,7 @@ class ApiError extends Error{
     }
 }
 
-const request=async(endpoint, options={}) => {
+const request=async(url, options={}) => {
     const {
         method='GET',
         body,
@@ -42,14 +43,14 @@ const request=async(endpoint, options={}) => {
         config.headers['Authorization'] = `Bearer ${token}`;
     }
 
-    let url = `${BASE_URL}${endpoint}`;
+    let urlComplete = `${url}`;
     if (params) {
         const queryString = new URLSearchParams(params).toString();
-        url += `?${queryString}`;
+        urlComplete += `?${queryString}`;
     }
 
     try {
-            const response = await fetch(url, config);
+            const response = await fetch(urlComplete, config);
             clearTimeout(id); 
 
             const contentType = response.headers.get('content-type');
@@ -82,9 +83,9 @@ const request=async(endpoint, options={}) => {
 
 
 export const api = {
-  get: (endpoint, options) => request(endpoint, { ...options, method: 'GET' }),
-  post: (endpoint, body, options) => request(endpoint, { ...options, method: 'POST', body }),
-  put: (endpoint, body, options) => request(endpoint, { ...options, method: 'PUT', body }),
-  patch: (endpoint, body, options) => request(endpoint, { ...options, method: 'PATCH', body }),
-  delete: (endpoint, options) => request(endpoint, { ...options, method: 'DELETE' }),
+  get: (url, options) => request(url, { ...options, method: 'GET' }),
+  post: (url, body, options) => request(url, { ...options, method: 'POST', body }),
+  put: (url, body, options) => request(url, { ...options, method: 'PUT', body }),
+  patch: (url, body, options) => request(url, { ...options, method: 'PATCH', body }),
+  delete: (url, options) => request(url, { ...options, method: 'DELETE' }),
 };

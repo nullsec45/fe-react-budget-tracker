@@ -37,14 +37,18 @@ const useBudgetActions = () => {
     }, []);
 
     const updateBudgetAction = useCallback(async (amount) => {
-        const res = await updateBudget({ amount });
-        if (res?.status === false) throw new Error(res.error?.message);
-        return amount; 
+        const res = await updateBudget({ amount_budget:amount });
+        
+        if (res?.status === false)  throw new Error(res.message || "Gagal update budget");
+
+        return res;
     }, []);
 
     const addExpenseAction = useCallback(async (payload) => {
         const res = await addExpense(payload);
-        if (res?.status === false) throw new Error(res.error?.message);
+      
+        if (res?.status === false) throw new Error(res?.message || "Gagal tambahkan expense");
+      
         return res.data || res;
     }, []);
 

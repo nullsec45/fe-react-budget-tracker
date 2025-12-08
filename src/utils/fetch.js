@@ -2,11 +2,12 @@
 const DEFAULT_TIMEOUT=100000;
 
 class ApiError extends Error{
-    constructor(message, status, data){
+    constructor(message, status, statusCode, data){
         super(message);
         this.name='ApiError';
         this.status=status;
         this.data=data;
+        this.statusCode=statusCode;
     }
 }
 
@@ -56,17 +57,18 @@ const request=async(url, options={}) => {
             const contentType = response.headers.get('content-type');
             let data;
             if (contentType && contentType.includes('application/json')) {
-            data = await response.json();
+                 data = await response.json();
             } else {
-            data = await response.text();
+                data = await response.text();
             }
 
-            if (!response.ok) {
-            throw new ApiError(
-                data?.message || 'Terjadi kesalahan pada server',
-                response.status,
-                data
-            );
+            if (!response.status) {
+                throw new ApiError(
+                    data?.message || 'Terjadi kesalahan pada server',
+                    response.status,
+                    response.statusCode.
+                    data
+                );
             }
 
             return data;
@@ -74,7 +76,7 @@ const request=async(url, options={}) => {
         clearTimeout(id);
         
         if (error.name === 'AbortError') {
-        throw new ApiError('Request timeout: Server tidak merespon.', 408, null);
+        throw new ApiError('Request timeout: Server tidak merespon.', false, 408, null);
         }
     
          throw error;

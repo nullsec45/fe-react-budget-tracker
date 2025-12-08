@@ -1,5 +1,7 @@
 import React from "react";
 import styled from "styled-components";
+import { FaDollarSign } from 'react-icons/fa';
+
 
 // 1. Container Utama (Bar Biru)
 const NavbarContainer = styled.div`
@@ -44,7 +46,9 @@ const Navbar = () => {
       <BrandWrapper>
         {/* Menggunakan Emoji kantong uang agar mirip gambar. 
             Bisa juga diganti dengan react-icons <FaMoneyBag /> */}
-        <Icon>💰</Icon> 
+        <Icon>
+          <FaDollarSign color={"yellow"} />
+        </Icon> 
         <Title>Budget Tracker</Title>
       </BrandWrapper>
     </NavbarContainer>

@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { theme } from '../../styles/theme';
+import { FaCheckCircle, FaExclamationTriangle, FaExclamationCircle } from 'react-icons/fa';
 
 const BarContainer = styled.div`
   background-color: ${theme.colors.grayLight};
@@ -37,22 +38,55 @@ const Badge = styled.span`
   margin-left: 5px;
 `;
 
-const ProgressBar = ({ percentage }) => (
-  <>
-    <BarContainer>
-      <BarFill percent={percentage}>
-        {percentage > 0 && `${percentage}%`}
-      </BarFill>
-    </BarContainer>
-    <StatusText>
-      <strong>Status: </strong>
-      {percentage >= 75 ? (
-        <Badge>⚠️ WARNING</Badge>
-      ) : (
-        <span style={{ color: 'green', fontWeight: 'bold' }}>AMAN</span>
-      )}
-    </StatusText>
-  </>
-);
+const ProgressBar = ({ percentage, status }) => {
+  let statusInfo = {
+    color: '#2ecc71', // Default Hijau (Safe)
+    label: 'SAFE',
+    icon: <FaCheckCircle />
+  };
+
+  if (status === 'danger') {
+    statusInfo = {
+      color: '#e74c3c', // Merah (Danger)
+      label: 'DANGER',
+      icon: <FaExclamationCircle />
+    };
+  } else if (status == 'warning') {
+    statusInfo = {
+      color: '#f1c40f', // Kuning/Orange (Warning)
+      label: 'WARNING',
+      icon: <FaExclamationTriangle />
+    };
+  }
+
+  return (
+    <>
+        <BarContainer>
+          <BarFill 
+              percent={percentage} 
+              style={{ backgroundColor: statusInfo.color }} 
+          >
+            {percentage > 0 && `${percentage}%`}
+          </BarFill>
+        </BarContainer>
+
+        <StatusText>
+          <strong>Status: </strong>
+          
+          <span 
+            style={{ 
+              color: statusInfo.color, 
+              fontWeight: 'bold', 
+              display: 'inline-flex', 
+              alignItems: 'center', 
+              gap: '5px'
+            }}
+          >
+            {statusInfo.icon} {statusInfo.label}
+          </span>
+        </StatusText>
+    </>  
+  )
+}
 
 export default ProgressBar;

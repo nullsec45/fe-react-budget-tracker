@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { formatCurrency } from './utils/formatter';
 import { 
   Container, 
@@ -13,123 +13,211 @@ import {
   TableComponent,
   TotalRowComponent 
 } from './components/';
-
-
-import Navbar from './components/Navbar/Navbar'
+import Navbar from './components/Navbar/Navbar.jsx';
+import useBudgetActions from './hooks/hook-budget-action.js'; 
 
 function App() {
-  const [budget, setBudget] = useState(1000000);
-  const [tempBudget, setTempBudget] = useState(1000000);
-  const [expenses, setExpenses] = useState([
-    { id: 1, description: 'Makan siang', amount: 35000 },
-    { id: 2, description: 'Kopi', amount: 25000 },
-    { id: 3, description: 'Transport', amount: 15000 },
-    { id: 4, description: 'Bensin', amount: 50000 },
-  ]);
+  const [budget, setBudget] = useState(0);
+  const [expenses, setExpenses] = useState([]);
+  const [summary, setSummary] = useState(null);
 
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const [tempBudget, setTempBudget] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newAmount, setNewAmount] = useState('');
 
-  const totalUsed = expenses.reduce((acc, curr) => acc + curr.amount, 0);
-  const remaining = budget - totalUsed;
-  const percentage = Math.round((totalUsed / budget) * 100) || 0;
-  const isOverBudget = remaining < 0;
+  const [totalUsed, setTotalUsed]=useState(0);
+  const [remaining, setRemaining]=useState(0);
+  const [percentage, setPercentage]=useState(0);
+  const [status, setStatus]=useState('');
+  const [safeExpenses, setSafeExpenses]=useState([]);
 
-  const handleAddExpense = () => {
-    if (!newDesc || !newAmount) return;
-    
-    const amount = parseInt(newAmount);
-    setExpenses([...expenses, {
-      id: Date.now(),
-      description: newDesc,
-      amount: amount
-    }]);
-    
-    setNewDesc('');
-    setNewAmount('');
+  const { fetchInitialData, updateBudget, addExpense, deleteExpense } = useBudgetActions();
+
+  const init = async () => {
+    try {
+        const data = await fetchInitialData();
+        setBudget(data.budget);
+        setExpenses(data.expenses);
+        setSummary(data.summary);
+        setTempBudget(data.budget);
+    } catch (err) {
+        console.error(err);
+        setError(err.message || "Gagal memuat data");
+    } finally {
+        setIsLoading(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    setExpenses(expenses.filter(item => item.id !== id));
+  useEffect(() => {
+    setIsLoading(true);
+    init();  
+  }, [fetchInitialData]);
+
+  useEffect(() => {
+    if (summary) {
+        const used = summary.total_expenses || summary.totalExpense || 0;
+        const statusSummary = summary?.status;
+        const sisa = summary.remaining || 0;
+        const percen = summary.percentage ? parseFloat(summary.percentage) : 0;
+
+        setTotalUsed(used);
+        setRemaining(sisa);
+        setPercentage(percen);
+        setStatus(statusSummary);
+    }
+
+    if (expenses) {
+        setSafeExpenses(expenses);
+    }
+  }, [summary, expenses]);
+
+  const handleUpdateBudget = async () => {
+    const amount = parseInt(tempBudget);
+    if (!amount || amount <= 0) return alert("Budget harus valid");
+
+    setIsLoading(true);
+    try {
+      await updateBudget(amount);
+      setSuccessMessage("Budget berhasil diupdate!");
+      await init();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => setSuccessMessage(''), 3000);
+    }
   };
 
-  const handleUpdateBudget = () => {
-    setBudget(parseInt(tempBudget) || 0);
+  const handleAddExpense = async () => {
+    if (!newDesc || !newAmount) return alert("Isi deskripsi dan jumlah!");
+
+    setIsLoading(true);
+    try {
+      const expense=await addExpense({
+          description: newDesc,
+          amount: parseInt(newAmount)
+      });
+
+      setNewDesc('');
+      setNewAmount('');
+      setSuccessMessage("Expense berhasil ditambah!");
+      await init();
+    } catch (err) {
+      console.log(err);
+      alert(err.message);
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => setSuccessMessage(''), 3000);
+    }
   };
+
+  const handleDelete = async (id) => {
+    if(!window.confirm("Yakin hapus?")) return;
+
+    setIsLoading(true);
+    try {
+      await deleteExpense(id);
+      await init(); 
+    } catch (err) {
+      alert("Gagal hapus: " + err.message);
+      setIsLoading(false);
+    }
+  };
+
+
 
   return (
     <>
       <Navbar />
       <Container>
-      
-      <Title>Budget Bulanan:</Title>
-      <Row>
-        <Input 
-          type="number"
-          value={tempBudget} 
-          onChange={(e) => setTempBudget(e.target.value)} 
-        />
-        <Button onClick={handleUpdateBudget}>Update Budget</Button>
-      </Row>
+        {error && <Alert title="Error" message={error}/>}
+        {successMessage && <div style={{color: 'green', marginBottom: 15, fontWeight: 'bold'}}>{successMessage}</div>}
 
-      <ProgressBar percentage={percentage} />
-      
-      <div style={{ marginBottom: 20 }}>
-        <div><strong>Terpakai:</strong> {formatCurrency(totalUsed)}</div>
-        <div><strong>Sisa:</strong> {formatCurrency(remaining)}</div>
-      </div>
+        <Title>Budget Bulanan:</Title>
+        <Row>
+          <Input 
+            type="number"
+            value={tempBudget} 
+            onChange={(e) => setTempBudget(e.target.value)} 
+            min="1"
+          />
+          <Button onClick={handleUpdateBudget} disabled={isLoading}>
+            {isLoading ? '...' : 'Update Budget'}
+          </Button>
+        </Row>
 
-      <Divider />
+        <ProgressBar percentage={percentage}  status={status} />
+        
+        <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
+          <div><strong>Terpakai:</strong> {formatCurrency(totalUsed)}</div>
+          <div><strong>Sisa:</strong> <span style={{color: status == 'danger' ? 'red' : 'green'}}>{formatCurrency(remaining)}</span></div>
+        </div>
 
-      <SubTitle>Tambah Pengeluaran:</SubTitle>
-      <Row>
-        <Input 
-          label="Deskripsi:" 
-          placeholder="Nama pengeluaran" 
-          value={newDesc}
-          onChange={(e) => setNewDesc(e.target.value)}
-        />
-        <Input 
-          label="Jumlah:" 
-          type="number" 
-          placeholder="0" 
-          value={newAmount}
-          onChange={(e) => setNewAmount(e.target.value)}
-        />
-        <Button onClick={handleAddExpense}>Tambah Expense</Button>
-      </Row>
+        <Divider />
 
-      {isOverBudget && (
-        <Alert 
-          title="Error:" 
-          message={`Expense melebihi sisa budget. Sisa budget: ${formatCurrency(remaining)}`} 
-        />
-      )}
+        <SubTitle>Tambah Pengeluaran:</SubTitle>
+        <Row>
+          <Input 
+            label="Deskripsi:" 
+            placeholder="Nama pengeluaran" 
+            value={newDesc}
+            onChange={(e) => setNewDesc(e.target.value)}
+          />
+          <Input 
+            label="Jumlah:" 
+            type="number" 
+            placeholder="0" 
+            value={newAmount}
+            min="0"
+            onChange={(e) => setNewAmount(e.target.value)}
+          />
+          <Button onClick={handleAddExpense} disabled={isLoading}>
+             {isLoading ? '...' : 'Tambah Expense'}
+          </Button>
+        </Row>
 
-      <SubTitle>Daftar Pengeluaran:</SubTitle>
-      <TableComponent>
-        <tbody>
-          {expenses.map((item) => (
-            <tr key={item.id}>
-              <td>{item.description}</td>
-              <td>{formatCurrency(item.amount)}</td>
-              <td>
-                <Button variant="icon" onClick={() => handleDelete(item.id)}>
-                  🗑️
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </TableComponent>
-      
-      <TotalRowComponent>
-        TOTAL EXPENSE: {formatCurrency(totalUsed)}
-      </TotalRowComponent>
+        {status == 'danger' && (
+          <Alert 
+            title="Warning:" 
+            message={`Expense melebihi budget! Minus: ${formatCurrency(remaining)}`} 
+          />
+        )}
 
-    </Container>
+        <SubTitle>Daftar Pengeluaran:</SubTitle>
+        <TableComponent>
+          <tbody>
+            {safeExpenses.length > 0 ? (
+              safeExpenses.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.description}</td>
+                  <td>{formatCurrency(item.amount)}</td>
+                  <td>
+                    <Button variant="icon" onClick={() => handleDelete(item.id)} disabled={isLoading}>
+                      🗑️
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan="3" style={{textAlign: 'center', padding: '20px'}}>
+                  {isLoading ? 'Mengambil data...' : 'Belum ada pengeluaran'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </TableComponent>
+        
+        <TotalRowComponent>
+          TOTAL EXPENSE: {formatCurrency(totalUsed)}
+        </TotalRowComponent>
+      </Container>
     </>
   )
 }
 
-export default App
+export default App;

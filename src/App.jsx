@@ -15,6 +15,8 @@ import {
 } from './components/';
 import Navbar from './components/Navbar/Navbar.jsx';
 import useBudgetActions from './hooks/hook-budget-action.js'; 
+import { FaTrash} from 'react-icons/fa';
+
 
 function App() {
   const [budget, setBudget] = useState(0);
@@ -22,18 +24,20 @@ function App() {
   const [summary, setSummary] = useState(null);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [titleError, setTitleError]=useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   const [tempBudget, setTempBudget] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newAmount, setNewAmount] = useState('');
+  const [amountExpense, setAmountExpense] = useState('');
 
   const [totalUsed, setTotalUsed]=useState(0);
   const [remaining, setRemaining]=useState(0);
   const [percentage, setPercentage]=useState(0);
   const [status, setStatus]=useState('');
   const [safeExpenses, setSafeExpenses]=useState([]);
+  const [totalBudget, setTotalBudget]=useState(0);
 
   const { fetchInitialData, updateBudget, addExpense, deleteExpense } = useBudgetActions();
 
@@ -45,7 +49,6 @@ function App() {
         setSummary(data.summary);
         setTempBudget(data.budget);
     } catch (err) {
-        console.error(err);
         setError(err.message || "Gagal memuat data");
     } finally {
         setIsLoading(false);
@@ -68,6 +71,7 @@ function App() {
         setRemaining(sisa);
         setPercentage(percen);
         setStatus(statusSummary);
+        setTotalBudget(summary.budget);
     }
 
     if (expenses) {
@@ -75,17 +79,33 @@ function App() {
     }
   }, [summary, expenses]);
 
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => {
+        setError(null);
+      }, 3000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
   const handleUpdateBudget = async () => {
     const amount = parseInt(tempBudget);
-    if (!amount || amount <= 0) return alert("Budget harus valid");
+    if (!amount || amount <= 0)   { 
+      setTitleError('Validation Error'); 
+      setError("Budget harus valid"); 
+      return;
+    };
 
     setIsLoading(true);
+
     try {
       await updateBudget(amount);
       setSuccessMessage("Budget berhasil diupdate!");
       await init();
     } catch (err) {
-      alert(err.message);
+      setTitleError('API Error');
+      setError(err.message);
     } finally {
       setIsLoading(false);
       setTimeout(() => setSuccessMessage(''), 3000);
@@ -93,22 +113,26 @@ function App() {
   };
 
   const handleAddExpense = async () => {
-    if (!newDesc || !newAmount) return alert("Isi deskripsi dan jumlah!");
+    if (!newDesc || !amountExpense) {
+      setTitleError('Validation Error'); 
+      setError("Isi deskripsi dan jumlah!");
+      return;
+    }
 
     setIsLoading(true);
     try {
-      const expense=await addExpense({
+      await addExpense({
           description: newDesc,
-          amount: parseInt(newAmount)
+          amount_expense: parseInt(amountExpense)
       });
 
       setNewDesc('');
-      setNewAmount('');
+      setAmountExpense('');
       setSuccessMessage("Expense berhasil ditambah!");
       await init();
     } catch (err) {
-      console.log(err);
-      alert(err.message);
+      setTitleError('API Error');
+      setError(err.message);
     } finally {
       setIsLoading(false);
       setTimeout(() => setSuccessMessage(''), 3000);
@@ -116,7 +140,7 @@ function App() {
   };
 
   const handleDelete = async (id) => {
-    if(!window.confirm("Yakin hapus?")) return;
+    if(!window.confirm("Yakin ingin hapus?")) return;
 
     setIsLoading(true);
     try {
@@ -134,7 +158,7 @@ function App() {
     <>
       <Navbar />
       <Container>
-        {error && <Alert title="Error" message={error}/>}
+        {error && <Alert title={titleError} message={error}/>}
         {successMessage && <div style={{color: 'green', marginBottom: 15, fontWeight: 'bold'}}>{successMessage}</div>}
 
         <Title>Budget Bulanan:</Title>
@@ -142,7 +166,8 @@ function App() {
           <Input 
             type="number"
             value={tempBudget} 
-            onChange={(e) => setTempBudget(e.target.value)} 
+            onChange={(e) => setTempBudget(e.target.value)}
+            placeholder="50000" 
             min="1"
           />
           <Button onClick={handleUpdateBudget} disabled={isLoading}>
@@ -152,6 +177,9 @@ function App() {
 
         <ProgressBar percentage={percentage}  status={status} />
         
+        <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
+          <div><strong>Total Budget:</strong> {formatCurrency(totalBudget)}</div>
+        </div>
         <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between' }}>
           <div><strong>Terpakai:</strong> {formatCurrency(totalUsed)}</div>
           <div><strong>Sisa:</strong> <span style={{color: status == 'danger' ? 'red' : 'green'}}>{formatCurrency(remaining)}</span></div>
@@ -171,9 +199,9 @@ function App() {
             label="Jumlah:" 
             type="number" 
             placeholder="0" 
-            value={newAmount}
-            min="0"
-            onChange={(e) => setNewAmount(e.target.value)}
+            value={amountExpense}
+            min="1"
+            onChange={(e) => setAmountExpense(e.target.value)}
           />
           <Button onClick={handleAddExpense} disabled={isLoading}>
              {isLoading ? '...' : 'Tambah Expense'}
@@ -197,7 +225,7 @@ function App() {
                   <td>{formatCurrency(item.amount)}</td>
                   <td>
                     <Button variant="icon" onClick={() => handleDelete(item.id)} disabled={isLoading}>
-                      🗑️
+                      <FaTrash size={20} />
                     </Button>
                   </td>
                 </tr>

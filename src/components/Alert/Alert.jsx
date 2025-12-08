@@ -17,7 +17,7 @@ export const Alert = ({ title, message }) => (
   <AlertBox>
     <span style={{ fontSize: '1.5rem' }}>❌</span>
     <div>
-      <strong>{title}</strong> {message}
+      <strong>{title}  : </strong> {message}
     </div>
   </AlertBox>
 );
